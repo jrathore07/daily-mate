@@ -1,9 +1,7 @@
-
 package com.dailyMate.daily_mate_backend.controller;
 
 import com.dailyMate.daily_mate_backend.entity.Task;
 import com.dailyMate.daily_mate_backend.service.TaskService;
-
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,33 +17,37 @@ public class TaskController {
         this.taskService = taskService;
     }
 
-    // 1. Get all tasks
     @GetMapping
-    public List<Task> getAllTasks() {
-        return taskService.getAllTasks();
+    public List<Task> getAllTasks(
+            @RequestHeader("X-Device-Id") String deviceId) {
+        return taskService.getAllTasks(deviceId);
     }
 
-    // Get completed tasks for History
-@GetMapping("/history")
-public List<Task> getCompletedTasks() {
-    return taskService.getCompletedTasks();
-}
-    // 2. Add a new task
+    @GetMapping("/history")
+    public List<Task> getCompletedTasks(
+            @RequestHeader("X-Device-Id") String deviceId) {
+        return taskService.getCompletedTasks(deviceId);
+    }
+
     @PostMapping
-    public Task addTask(@RequestBody Task task) {
-        return taskService.addTask(task.getTitle());
+    public Task addTask(
+            @RequestBody Task task,
+            @RequestHeader("X-Device-Id") String deviceId) {
+        return taskService.addTask(task.getTitle(), deviceId);
     }
 
-    // 3. Mark task as completed
     @PutMapping("/{id}/complete")
-    public Task completeTask(@PathVariable Long id) {
-        return taskService.completeTask(id);
+    public Task completeTask(
+            @PathVariable Long id,
+            @RequestHeader("X-Device-Id") String deviceId) {
+        return taskService.completeTask(id, deviceId);
     }
 
-    // 4. Delete task
     @DeleteMapping("/{id}")
-    public String deleteTask(@PathVariable Long id) {
-        taskService.deleteTask(id);
+    public String deleteTask(
+            @PathVariable Long id,
+            @RequestHeader("X-Device-Id") String deviceId) {
+        taskService.deleteTask(id, deviceId);
         return "Task deleted successfully!";
     }
 }

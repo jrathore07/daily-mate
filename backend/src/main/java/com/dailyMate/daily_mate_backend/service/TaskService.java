@@ -1,9 +1,7 @@
-
 package com.dailyMate.daily_mate_backend.service;
 
 import com.dailyMate.daily_mate_backend.entity.Task;
 import com.dailyMate.daily_mate_backend.repository.TaskRepository;
-
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -18,27 +16,27 @@ public class TaskService {
         this.taskRepository = taskRepository;
     }
 
-    // Get all tasks
-    public List<Task> getAllTasks() {
-        return taskRepository.findAll();
+    // Get all tasks for a device
+    public List<Task> getAllTasks(String deviceId) {
+        return taskRepository.findByDeviceIdOrderByCreatedAtDesc(deviceId);
     }
 
-    public List<Task> getCompletedTasks() {
-    return taskRepository.findByCompletedTrueOrderByCompletedAtDesc();
-}
+    // Get completed tasks for a device
+    public List<Task> getCompletedTasks(String deviceId) {
+        return taskRepository.findByDeviceIdAndCompletedTrueOrderByCompletedAtDesc(deviceId);
+    }
 
-    // Add new task
-    public Task addTask(String title) {
+    // Add task for a device
+    public Task addTask(String title, String deviceId) {
         Task task = new Task(title);
+        task.setDeviceId(deviceId);
         return taskRepository.save(task);
     }
 
-    // Mark task as completed
-    public Task completeTask(Long id) {
-
-        Task task = taskRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Task not found"));
+    // Complete only this device's task
+    public Task completeTask(Long id, String deviceId) {
+        Task task = taskRepository.findByIdAndDeviceId(id, deviceId)
+                .orElseThrow(() -> new RuntimeException("Task not found"));
 
         task.setCompleted(true);
         task.setCompletedAt(LocalDateTime.now());
@@ -46,8 +44,11 @@ public class TaskService {
         return taskRepository.save(task);
     }
 
-    // Delete task
-    public void deleteTask(Long id) {
-        taskRepository.deleteById(id);
+    // Delete only this device's task
+    public void deleteTask(Long id, String deviceId) {
+        Task task = taskRepository.findByIdAndDeviceId(id, deviceId)
+                .orElseThrow(() -> new RuntimeException("Task not found"));
+
+        taskRepository.delete(task);
     }
 }

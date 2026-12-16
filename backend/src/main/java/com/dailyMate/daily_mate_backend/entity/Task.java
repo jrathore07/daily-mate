@@ -14,6 +14,8 @@ public class Task {
 
     @Column(nullable = false)
     private String title;
+    @Column
+private String deviceId;
 
     private boolean completed = false;
 
@@ -78,4 +80,12 @@ public class Task {
     public void setCompletedAt(LocalDateTime completedAt) {
         this.completedAt = completedAt;
     }
+
+    public String getDeviceId() {
+    return deviceId;
+}
+
+public void setDeviceId(String deviceId) {
+    this.deviceId = deviceId;
+}
 }
