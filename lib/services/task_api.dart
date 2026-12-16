@@ -70,6 +70,17 @@ class TaskApi {
     }
   }
 
+  static Future<void> uncompleteTask(int id) async {
+  final response = await http.put(
+    Uri.parse('$tasksUrl/$id/uncomplete'),
+    headers: await _headers(),
+  );
+
+  if (response.statusCode != 200) {
+    throw Exception('Failed to uncomplete task: ${response.statusCode}');
+  }
+}
+
   static Future<void> deleteTask(int id) async {
     final response = await http.delete(
       Uri.parse('$tasksUrl/$id'),

@@ -44,6 +44,16 @@ public class TaskService {
         return taskRepository.save(task);
     }
 
+    public Task uncompleteTask(Long id, String deviceId) {
+    Task task = taskRepository.findByIdAndDeviceId(id, deviceId)
+            .orElseThrow(() -> new RuntimeException("Task not found"));
+
+    task.setCompleted(false);
+    task.setCompletedAt(null);
+
+    return taskRepository.save(task);
+}
+
     // Delete only this device's task
     public void deleteTask(Long id, String deviceId) {
         Task task = taskRepository.findByIdAndDeviceId(id, deviceId)

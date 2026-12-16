@@ -43,6 +43,13 @@ public class TaskController {
         return taskService.completeTask(id, deviceId);
     }
 
+    @PutMapping("/{id}/uncomplete")
+public Task uncompleteTask(
+        @PathVariable Long id,
+        @RequestHeader("X-Device-Id") String deviceId) {
+    return taskService.uncompleteTask(id, deviceId);
+}
+
     @DeleteMapping("/{id}")
     public String deleteTask(
             @PathVariable Long id,

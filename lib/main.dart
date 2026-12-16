@@ -32,7 +32,6 @@ class _DailyMateAppState extends State<DailyMateApp> {
 
   Future<void> loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-
     if (!mounted) return;
 
     setState(() {
@@ -43,7 +42,6 @@ class _DailyMateAppState extends State<DailyMateApp> {
   Future<void> changeTheme() async {
     final newValue = !limeTheme;
     final prefs = await SharedPreferences.getInstance();
-
     await prefs.setBool('lime_theme', newValue);
 
     if (!mounted) return;
@@ -101,14 +99,15 @@ class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
 
   final Random random = Random();
-
-  final TextEditingController taskController =
-      TextEditingController();
+  final TextEditingController taskController = TextEditingController();
 
   List<Map<String, dynamic>> taskItems = [];
 
   bool isLoading = true;
   String? errorMessage;
+
+  // Prevent multiple simultaneous requests for the same task.
+  final Set<int> updatingTaskIds = {};
 
   List<String> get tasks =>
       taskItems.map((task) => task['title'] as String).toList();
@@ -125,9 +124,7 @@ class _HomeScreenState extends State<HomeScreen>
       : const Color(0xFF00E5FF);
 
   Color get textColor => const Color(0xFFF3F0FF);
-
   Color get mutedColor => const Color(0xFF9994AA);
-
   Color get cardColor => const Color(0xFF171720);
 
   List<Color> get progressGradient => widget.limeTheme
@@ -165,11 +162,9 @@ class _HomeScreenState extends State<HomeScreen>
       'Aaj ka scene: thoda kaam, thoda aaram 😎';
 
   String? lastDialogue;
-
   bool showBoom = false;
 
   late final AnimationController boomController;
-
   final List<BurstParticle> particles = [];
 
   int get completedTasks =>
@@ -280,7 +275,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> addTask() async {
     final title = taskController.text.trim();
-
     if (title.isEmpty) return;
 
     try {
@@ -305,32 +299,68 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   // --------------------------------------------------
-  // COMPLETE TASK
+  // TOGGLE TASK - COMPLETE / UNCOMPLETE
   // --------------------------------------------------
 
   Future<void> toggleTask(int index, bool value) async {
-    if (!value) return;
+    if (index < 0 || index >= taskItems.length) return;
 
     final id = taskItems[index]['id'] as int;
 
+    // Avoid duplicate requests.
+    if (updatingTaskIds.contains(id)) return;
+
+    // No API request if state is already the same.
+    if (taskItems[index]['completed'] == value) return;
+
+    setState(() {
+      updatingTaskIds.add(id);
+    });
+
     try {
-      await TaskApi.completeTask(id);
+      if (value) {
+        // Pending -> Completed
+        await TaskApi.completeTask(id);
+      } else {
+        // Completed -> Pending
+        await TaskApi.uncompleteTask(id);
+      }
 
       if (!mounted) return;
 
       setState(() {
-        taskItems[index]['completed'] = true;
+        final taskIndex =
+            taskItems.indexWhere((task) => task['id'] == id);
+
+        if (taskIndex != -1) {
+          taskItems[taskIndex]['completed'] = value;
+          taskItems[taskIndex]['completedAt'] =
+              value ? DateTime.now().toIso8601String() : null;
+        }
       });
 
-      celebrateTask();
+      // Celebrate only when a task is completed.
+      if (value) {
+        celebrateTask();
+      }
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not complete task. Please try again!'),
+        SnackBar(
+          content: Text(
+            value
+                ? 'Could not complete task. Please try again!'
+                : 'Could not undo task. Please try again!',
+          ),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          updatingTaskIds.remove(id);
+        });
+      }
     }
   }
 
@@ -339,6 +369,8 @@ class _HomeScreenState extends State<HomeScreen>
   // --------------------------------------------------
 
   Future<void> deleteTask(int index) async {
+    if (index < 0 || index >= taskItems.length) return;
+
     final id = taskItems[index]['id'] as int;
 
     try {
@@ -347,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen>
       if (!mounted) return;
 
       setState(() {
-        taskItems.removeAt(index);
+        taskItems.removeWhere((task) => task['id'] == id);
       });
     } catch (e) {
       if (!mounted) return;
@@ -413,7 +445,6 @@ class _HomeScreenState extends State<HomeScreen>
                 vertical: 18,
               ),
               children: [
-
                 // HEADER
                 Row(
                   children: [
@@ -440,8 +471,6 @@ class _HomeScreenState extends State<HomeScreen>
                         ],
                       ),
                     ),
-
-                    // HISTORY BUTTON
                     IconButton(
                       onPressed: openHistory,
                       tooltip: 'History',
@@ -451,8 +480,6 @@ class _HomeScreenState extends State<HomeScreen>
                         size: 27,
                       ),
                     ),
-
-                    // THEME SWITCH
                     IconButton(
                       onPressed: widget.onThemeChanged,
                       tooltip: 'Change theme',
@@ -464,7 +491,6 @@ class _HomeScreenState extends State<HomeScreen>
                         size: 25,
                       ),
                     ),
-
                     const Text(
                       '🦥',
                       style: TextStyle(fontSize: 34),
@@ -485,11 +511,11 @@ class _HomeScreenState extends State<HomeScreen>
                     ),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: accent.withOpacity(0.35),
+                      color: accent.withValues(alpha: 0.35),
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: accent.withOpacity(0.20),
+                        color: accent.withValues(alpha: 0.20),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -507,9 +533,7 @@ class _HomeScreenState extends State<HomeScreen>
                           letterSpacing: 1.4,
                         ),
                       ),
-
                       const SizedBox(height: 10),
-
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -536,23 +560,19 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 14),
-
                       ClipRRect(
                         borderRadius: BorderRadius.circular(20),
                         child: LinearProgressIndicator(
                           value: progress,
                           minHeight: 8,
                           backgroundColor:
-                              Colors.white.withOpacity(0.10),
+                              Colors.white.withValues(alpha: 0.10),
                           valueColor:
                               AlwaysStoppedAnimation(secondaryAccent),
                         ),
                       ),
-
                       const SizedBox(height: 10),
-
                       Text(
                         progress == 1
                             ? 'Absolute legend! 🏆'
@@ -599,16 +619,12 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                             border: InputBorder.none,
                             contentPadding:
-                                const EdgeInsets.symmetric(
-                              vertical: 16,
-                            ),
+                                const EdgeInsets.symmetric(vertical: 16),
                           ),
                         ),
                       ),
                     ),
-
                     const SizedBox(width: 10),
-
                     SizedBox(
                       height: 54,
                       width: 54,
@@ -648,14 +664,13 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ),
                     ),
-
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: accent.withOpacity(0.15),
+                        color: accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -677,9 +692,7 @@ class _HomeScreenState extends State<HomeScreen>
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(25),
-                      child: CircularProgressIndicator(
-                        color: accent,
-                      ),
+                      child: CircularProgressIndicator(color: accent),
                     ),
                   ),
 
@@ -759,17 +772,23 @@ class _HomeScreenState extends State<HomeScreen>
                 // TASK LIST
                 ...List.generate(
                   tasks.length,
-                  (index) => TaskTile(
-                    task: tasks[index],
-                    completed: isCompleted[index],
-                    limeTheme: widget.limeTheme,
-                    onToggle: (value) {
-                      toggleTask(index, value);
-                    },
-                    onDelete: () {
-                      deleteTask(index);
-                    },
-                  ),
+                  (index) {
+                    final id = taskItems[index]['id'] as int;
+
+                    return TaskTile(
+                      key: ValueKey(id),
+                      task: tasks[index],
+                      completed: isCompleted[index],
+                      limeTheme: widget.limeTheme,
+                      isUpdating: updatingTaskIds.contains(id),
+                      onToggle: (value) {
+                        toggleTask(index, value);
+                      },
+                      onDelete: () {
+                        deleteTask(index);
+                      },
+                    );
+                  },
                 ),
 
                 const SizedBox(height: 18),
@@ -828,7 +847,6 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                             ),
                           ),
-
                           Center(
                             child: Opacity(
                               opacity: opacity,
@@ -855,7 +873,7 @@ class _HomeScreenState extends State<HomeScreen>
                                         BorderRadius.circular(24),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: accent.withOpacity(0.55),
+                                        color: accent.withValues(alpha: 0.55),
                                         blurRadius: 35,
                                         spreadRadius: 5,
                                       ),
@@ -897,6 +915,7 @@ class TaskTile extends StatefulWidget {
   final String task;
   final bool completed;
   final bool limeTheme;
+  final bool isUpdating;
   final ValueChanged<bool> onToggle;
   final VoidCallback onDelete;
 
@@ -905,6 +924,7 @@ class TaskTile extends StatefulWidget {
     required this.task,
     required this.completed,
     required this.limeTheme,
+    required this.isUpdating,
     required this.onToggle,
     required this.onDelete,
   });
@@ -982,7 +1002,7 @@ class _TaskTileState extends State<TaskTile> {
             boxShadow: [
               BoxShadow(
                 color: isHovered
-                    ? accent.withOpacity(0.25)
+                    ? accent.withValues(alpha: 0.25)
                     : Colors.transparent,
                 blurRadius: isHovered ? 22 : 0,
                 spreadRadius: isHovered ? 1 : 0,
@@ -1000,9 +1020,11 @@ class _TaskTileState extends State<TaskTile> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(5),
                 ),
-                onChanged: (value) {
-                  widget.onToggle(value ?? false);
-                },
+                onChanged: widget.isUpdating
+                    ? null
+                    : (value) {
+                        widget.onToggle(value ?? false);
+                      },
               ),
 
               Expanded(
@@ -1024,15 +1046,28 @@ class _TaskTileState extends State<TaskTile> {
                 ),
               ),
 
-              IconButton(
-                onPressed: widget.onDelete,
-                tooltip: 'Delete task',
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: Color(0xFF777386),
+              if (widget.isUpdating)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: accent,
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  onPressed: widget.onDelete,
+                  tooltip: 'Delete task',
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: Color(0xFF777386),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1082,18 +1117,15 @@ class BurstPainter extends CustomPainter {
     for (final particle in particles) {
       final distance = particle.speed * progress;
 
-      final x = center.dx +
-          cos(particle.angle) * distance;
-
+      final x = center.dx + cos(particle.angle) * distance;
       final y = center.dy +
           sin(particle.angle) * distance +
           180 * progress * progress;
 
-      final opacity =
-          (1 - progress).clamp(0.0, 1.0);
+      final opacity = (1 - progress).clamp(0.0, 1.0);
 
       final paint = Paint()
-        ..color = particle.color.withOpacity(opacity)
+        ..color = particle.color.withValues(alpha: opacity)
         ..style = PaintingStyle.fill;
 
       final rect = Rect.fromCenter(
