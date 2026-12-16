@@ -25,6 +25,11 @@ public class TaskController {
         return taskService.getAllTasks();
     }
 
+    // Get completed tasks for History
+@GetMapping("/history")
+public List<Task> getCompletedTasks() {
+    return taskService.getCompletedTasks();
+}
     // 2. Add a new task
     @PostMapping
     public Task addTask(@RequestBody Task task) {

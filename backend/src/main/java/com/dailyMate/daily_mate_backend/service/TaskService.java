@@ -23,6 +23,10 @@ public class TaskService {
         return taskRepository.findAll();
     }
 
+    public List<Task> getCompletedTasks() {
+    return taskRepository.findByCompletedTrueOrderByCompletedAtDesc();
+}
+
     // Add new task
     public Task addTask(String title) {
         Task task = new Task(title);
